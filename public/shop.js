@@ -1,0 +1,12 @@
+let catalog=[],basket=[];const $=s=>document.querySelector(s);
+function toast(t){let e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2600)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){try{catalog=await(await fetch("/api/products")).json();render()}catch(e){toast("Не удалось загрузить каталог")}}
+function render(cat="all"){$("#products").innerHTML=catalog.filter(p=>cat==="all"||p.category===cat).map(p=>`<article class="product"><div class="product-photo">${p.image?`<img src="${p.image}" alt="">`:`<span class="placeholder">узоры.</span>`}</div><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><div class="price">${p.price.toLocaleString("ru-RU")} ₽</div><button onclick="add(${p.id})">Добавить в корзину ＋</button></article>`).join("")||"<p>Пока нет товаров.</p>"}
+document.querySelectorAll(".filters button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".filters button").forEach(x=>x.classList.remove("active"));b.classList.add("active");render(b.dataset.cat)});
+function add(id){let p=basket.find(x=>x.id===id);if(p)p.qty++;else basket.push({id,qty:1});draw();toast("Добавлено в корзину")}
+function draw(){$("#count").textContent=basket.reduce((s,x)=>s+x.qty,0);$("#cartLines").innerHTML=basket.map(x=>{let p=catalog.find(y=>y.id===x.id);return `<div class="line"><span>${esc(p.name)} × ${x.qty}</span><b>${(p.price*x.qty).toLocaleString("ru-RU")} ₽ <button onclick="del(${p.id})">×</button></b></div>`}).join("")||"<p class='muted'>Корзина пока пуста</p>";$("#sum").textContent="Итого: "+basket.reduce((s,x)=>s+catalog.find(y=>y.id===x.id).price*x.qty,0).toLocaleString("ru-RU")+" ₽"}
+function del(id){basket=basket.filter(x=>x.id!==id);draw()}
+$("#cartOpen").onclick=()=>$("#cart").classList.add("open");$("#cartClose").onclick=()=>$("#cart").classList.remove("open");$("#cart").onclick=e=>{if(e.target.id==="cart")$("#cart").classList.remove("open")};
+$("#orderForm").onsubmit=async e=>{e.preventDefault();if(!basket.length)return toast("Добавьте товары");let body=Object.fromEntries(new FormData(e.target).entries());body.items=basket;try{let r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);toast("Заказ №"+d.orderId+" принят!");basket=[];draw();e.target.reset();$("#cart").classList.remove("open")}catch(err){toast(err.message||"Ошибка заказа")}};
+load();
